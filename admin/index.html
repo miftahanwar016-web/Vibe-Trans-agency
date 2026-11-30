@@ -173,9 +173,9 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
    <hr style="border:0; border-top:1px dashed var(--border); margin:20px 0;">
    <div class="form-group"><label style="color:#06b6d4;">🤖 Link Daftar Creator AI</label><input id="regAiCreator" placeholder="https://..."></div>
    <div class="form-group"><label style="color:#25D366;">💬 Link Group Creator AI (WhatsApp)</label><input id="groupAiCreator" placeholder="https://chat.whatsapp.com/..."></div>
+   <div class="form-group"><label style="color:#ec4899;">🖼️ Link Kumpulan Prompt Foto</label><input id="promptFotoLink" placeholder="https://..."></div>
 
    <hr style="border:0; border-top:1px dashed var(--border); margin:20px 0;">
-   <!-- PENGATURAN MENU AJUKAN BANDING -->
    <div class="form-group">
        <label style="color:#ef4444;">⚖️ Informasi / Teks Ajukan Banding</label>
        <textarea id="bandingDesc" placeholder="Ketik informasi, syarat, atau ketentuan pengajuan banding di sini..."></textarea>
@@ -348,6 +348,7 @@ async function loadDataFromFirebase() {
             if(document.getElementById('regCreatorDesc')) document.getElementById('regCreatorDesc').value = s.regCreatorDesc || '';
             if(document.getElementById('regAiCreator')) document.getElementById('regAiCreator').value = s.regAiCreator || '';
             if(document.getElementById('groupAiCreator')) document.getElementById('groupAiCreator').value = s.groupAiCreator || '';
+            if(document.getElementById('promptFotoLink')) document.getElementById('promptFotoLink').value = s.promptFotoLink || '';
             if(document.getElementById('bandingDesc')) document.getElementById('bandingDesc').value = s.bandingDesc || '';
             if(document.getElementById('bandingLink')) document.getElementById('bandingLink').value = s.bandingLink || '';
             if(document.getElementById('regKeanggotaan')) document.getElementById('regKeanggotaan').value = s.regKeanggotaan || '';
@@ -538,6 +539,7 @@ async function saveSettings(){
          regCreatorDesc: val('regCreatorDesc'),
          regAiCreator: val('regAiCreator'),
          groupAiCreator: val('groupAiCreator'),
+         promptFotoLink: val('promptFotoLink'),
          bandingDesc: val('bandingDesc'),
          bandingLink: val('bandingLink'),
          regKeanggotaan: val('regKeanggotaan'),
