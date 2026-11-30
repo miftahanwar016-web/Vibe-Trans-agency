@@ -21,7 +21,8 @@ body.dark-mode ::-webkit-scrollbar-thumb { background: #4c309b; }
 
 .sidebar{width:260px;background:#1e1e2d;border-right:1px solid #2a2a3c;padding:25px 17px;position:fixed;inset:0 auto 0 0;overflow-y:auto;z-index:20; transition: transform 0.3s ease;}
 .brand{display:flex;align-items:center;gap:11px;margin-bottom:25px;padding:0 8px}
-.brand-icon{background:linear-gradient(135deg,#f59e0b,#ef4444);width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:white;font-size:21px;font-weight:bold; overflow:hidden;}
+.brand-icon{background:linear-gradient(135deg,#7652e8,#ad8bff);width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:white;font-size:21px;font-weight:bold; overflow:hidden; flex-shrink:0;}
+.brand-icon img{width:100%;height:100%;object-fit:cover;display:block;border:0;}
 .nav-title{font-size:10px;color:#888;margin:20px 10px 8px;font-weight:bold;letter-spacing:1px}
 .nav button{width:100%;display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;background:transparent;text-align:left;color:#a0a0b2;font-size:13px;margin:2px 0; transition:0.2s;}
 .nav button:hover,.nav button.active{background:rgba(255,255,255,0.1);color:white;}
@@ -87,7 +88,7 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
 <div class="app" id="adminApp">
 <aside class="sidebar" id="sidebar">
  <div class="brand">
-  <div class="brand-icon" id="brandLogoBox"><span id="brandLogoText">A</span><img id="brandLogoImg" src="" style="display:none; width:100%; height:100%; object-fit:cover;"></div>
+  <div class="brand-icon" id="brandLogoBox"><span id="brandLogoText">V</span><img id="brandLogoImg" src="" alt="Logo Vibe Trans" style="display:none;"></div>
   <div><h2 style="color:white;">ADMIN PANEL</h2><small style="color:#aaa;">Control Center</small></div>
  </div>
  <div class="nav">
@@ -249,6 +250,41 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
 <div id="toastBox"></div>
 
 <script>
+function resolveAdminAssetUrl(url) {
+    if (!url) return '';
+    var u = String(url).trim();
+    if (!u) return '';
+    if (/^(https?:\/\/|data:|blob:|\/\/)/i.test(u)) return u;
+    if (u.startsWith('/') || u.startsWith('../')) return u;
+    return '../' + u.replace(/^\.\//, '');
+}
+
+function applyAdminLogo(rawUrl) {
+    var logoImg = document.getElementById('brandLogoImg');
+    var logoText = document.getElementById('brandLogoText');
+    var logoBox = document.getElementById('brandLogoBox');
+    if (!logoImg || !logoText || !logoBox) return;
+
+    var finalUrl = resolveAdminAssetUrl(rawUrl);
+    if (finalUrl !== '') {
+        logoImg.onerror = function() {
+            this.style.display = 'none';
+            logoText.style.display = 'block';
+            logoBox.style.background = 'linear-gradient(135deg,#7652e8,#ad8bff)';
+        };
+        logoImg.onload = function() {
+            this.style.display = 'block';
+            logoText.style.display = 'none';
+            logoBox.style.background = 'transparent';
+        };
+        logoImg.src = finalUrl;
+    } else {
+        logoImg.style.display = 'none';
+        logoText.style.display = 'block';
+        logoBox.style.background = 'linear-gradient(135deg,#7652e8,#ad8bff)';
+    }
+}
+
 function verifyLogin() {
     try {
         var input = document.getElementById('adminPassword');
@@ -360,8 +396,7 @@ async function loadDataFromFirebase() {
             if(document.getElementById('guideImgUrl')) document.getElementById('guideImgUrl').value = s.guideImgUrl || '';
             if(document.getElementById('logoUrl')) document.getElementById('logoUrl').value = s.logoUrl || '';
 
-            var logoImg = document.getElementById('brandLogoImg'); var logoText = document.getElementById('brandLogoText'); var logoBox = document.getElementById('brandLogoBox');
-            if (s.logoUrl && s.logoUrl.trim() !== '') { if(logoImg) { logoImg.src = s.logoUrl; logoImg.style.display = 'block'; } if(logoText) logoText.style.display = 'none'; if(logoBox) logoBox.style.background = 'transparent'; }
+            applyAdminLogo(s.logoUrl);
         }
     } catch(err) { console.log(err); }
 
@@ -528,6 +563,7 @@ async function saveSettings(){
      var agencyName = val('agencyName');
      if(!agencyName) { showToast('Tunggu! Nama Agency tidak boleh kosong.', 'error'); btn.textContent="Simpan Pengaturan"; btn.disabled = false; return; }
      
+     var newLogoUrl = val('logoUrl');
      await db.collection('settings').doc('global').set({ 
          wa1Name: val('wa1Name'), wa1Number: val('wa1Number'),
          wa2Name: val('wa2Name'), wa2Number: val('wa2Number'),
@@ -546,7 +582,7 @@ async function saveSettings(){
          regAgency: val('regAgency'), 
          regLink: val('regAgency'), 
          autoPublishLink: val('autoPublishLink'),
-         logoUrl: val('logoUrl'), 
+         logoUrl: newLogoUrl, 
          capcutPro: val('capcutPro'),
          groupBimbingan: val('groupBimbingan'),
          groupMentahan: val('groupMentahan'),
@@ -554,6 +590,7 @@ async function saveSettings(){
          guideImgUrl: val('guideImgUrl')
      }, {merge:true}); 
      
+     applyAdminLogo(newLogoUrl);
      showToast('Pengaturan Berhasil Disimpan!', 'success'); 
  } catch(e) { showToast('Error: ' + e.message, 'error'); }
  btn.textContent="Simpan Pengaturan"; btn.disabled = false;
