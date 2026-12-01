@@ -146,6 +146,7 @@ body.dark-mode .wa-btn-item:hover { background:rgba(37,211,102,0.1); }
       <button onclick="go('group')"><span>👥</span>Group Resmi</button>
       <button onclick="go('aicreator')"><span>🤖</span>Daftar AI Creator</button>
       <button onclick="go('testimoni')"><span>🌟</span>Testimoni</button>
+      <button onclick="go('faq')"><span>❔</span>FAQ</button>
      </div>
  </div>
  
@@ -209,6 +210,11 @@ body.dark-mode .wa-btn-item:hover { background:rgba(37,211,102,0.1); }
           <div class="brand-icon" style="margin:0 auto 15px; width:50px; height:50px; font-size:25px; background:linear-gradient(135deg, #ec4899, #be185d);">🌟</div>
           <h3>Testimoni</h3>
           <p style="font-size:11px;">Ulasan & karya terbaik</p>
+       </div>
+       <div class="item-box" style="cursor:pointer; text-align:center;" onclick="go('faq')">
+          <div class="brand-icon" style="margin:0 auto 15px; width:50px; height:50px; font-size:25px; background:linear-gradient(135deg, #6366f1, #4f46e5);">❔</div>
+          <h3>FAQ</h3>
+          <p style="font-size:11px;">Tanya jawab seputar agency</p>
        </div>
   </div>
  </section>
@@ -362,6 +368,14 @@ body.dark-mode .wa-btn-item:hover { background:rgba(37,211,102,0.1); }
   <div class="showcase-grid" id="showcaseList"></div>
  </section>
 
+ <!-- 6. FAQ BERANDA LUAR -->
+ <section class="page" id="faq">
+  <h1>Pertanyaan Umum (FAQ)</h1>
+  <p class="subtitle">Jawaban atas pertanyaan yang sering diajukan seputar pendaftaran, reward, dan program kreator Vibe Trans Agency.</p>
+  <input type="text" id="faqSearchInput" class="searchbar" placeholder="🔍 Cari pertanyaan atau kata kunci..." oninput="renderPublicFaq()">
+  <div id="publicFaqList"></div>
+ </section>
+
  </div>
  <footer>© <span id="year"></span> Vibe Trans Agency Portal</footer>
 </main>
@@ -483,7 +497,7 @@ function renderSkeleton(elId, count=2) {
     for(let i=0; i<count; i++) html += `<div class="skel-box"><div class="skeleton skel-title"></div><div class="skeleton skel-text"></div><div class="skeleton skel-text short"></div></div>`;
     el.innerHTML = html;
 }
-['guideList','mentahanList','videoList','annList','eventList','tipsList','faqList','showcaseList'].forEach(id => renderSkeleton(id));
+['guideList','mentahanList','videoList','annList','eventList','tipsList','faqList','publicFaqList','showcaseList'].forEach(id => renderSkeleton(id));
 
 const firebaseConfig = { apiKey: "AIzaSyDvbwPdubl4DjFxjcjI3NmMLCH6ZhqTi8s", authDomain: "vibetransagency.firebaseapp.com", projectId: "vibetransagency", storageBucket: "vibetransagency.firebasestorage.app", messagingSenderId: "588292416360", appId: "1:588292416360:web:9caf952b41f16525cb2cdd" };
 if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
@@ -547,7 +561,7 @@ function go(id){
     document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active')); 
     const btn = Array.from(document.querySelectorAll('.nav button')).find(b => b.getAttribute('onclick')?.includes(`go('${id}')`));
     if(btn) btn.classList.add('active'); 
-    const titles = { home:'Beranda', pendaftaran:'Pendaftaran Creator', aicreator:'Daftar AI Creator', bimbingan:'Bimbingan Pendaftaran', group:'Group Resmi', testimoni:'Testimoni Creator' }; 
+    const titles = { home:'Beranda', pendaftaran:'Pendaftaran Creator', aicreator:'Daftar AI Creator', bimbingan:'Bimbingan Pendaftaran', group:'Group Resmi', testimoni:'Testimoni Creator', faq:'FAQ' }; 
     const pt = document.getElementById('pageTitle'); if(pt && titles[id]) { pt.textContent = titles[id]; } 
     const s = document.getElementById('sidebar'); if(window.innerWidth <= 650 && s) { s.classList.remove('open'); const ov = document.getElementById('sidebarOverlay'); if(ov) ov.remove(); } 
     window.scrollTo({top:0, behavior:'smooth'}); 
@@ -562,6 +576,35 @@ function isEventExpired(e) {
     const end = new Date(e.date + 'T23:59:59');
     if (isNaN(end.getTime())) return false;
     return new Date() > end;
+}
+
+// URUTAN FAQ: YANG DIISI DI AWAL DI URUTAN ATAS DULU
+function sortFaqs(arr) {
+    return (arr || []).slice().sort(function(a, b) {
+        const oa = (a.order !== undefined && a.order !== null && a.order !== '') ? Number(a.order) : null;
+        const ob = (b.order !== undefined && b.order !== null && b.order !== '') ? Number(b.order) : null;
+        if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+        if (oa !== null && ob === null) return -1;
+        if (oa === null && ob !== null) return 1;
+        const ca = Number(a.createdAt) || 0;
+        const cb = Number(b.createdAt) || 0;
+        if (ca !== cb) {
+            if (ca === 0) return 1;
+            if (cb === 0) return -1;
+            return ca - cb;
+        }
+        return 0;
+    });
+}
+
+function renderPublicFaq() {
+    const el = document.getElementById('publicFaqList');
+    if (!el) return;
+    const kw = (document.getElementById('faqSearchInput')?.value || '').trim().toLowerCase();
+    const sorted = sortFaqs(data.faqs).filter(f => !kw || (f.question || '').toLowerCase().includes(kw) || (f.answer || '').toLowerCase().includes(kw));
+    el.innerHTML = sorted.length
+        ? sorted.map(f => `<div class="item-box"><details><summary style="font-weight:bold; cursor:pointer; color:var(--primary);">${safe(f.question)}</summary><p style="margin-top:15px; padding-left:15px; border-left:2px solid var(--border);">${safe(f.answer)}</p></details></div>`).join('')
+        : `<div class="empty">${kw ? 'Pertanyaan tidak ditemukan.' : 'Belum ada FAQ.'}</div>`;
 }
 
 function openFullImg(src) {
@@ -649,7 +692,10 @@ function renderAll(){
  }, 'Belum ada event aktif saat ini.');
  
  const combinedTips = [...data.tips, ...data.rules]; renderList('tipsList', combinedTips, t => `<div class="item-box"><h3>💡 ${safe(t.title)}</h3><p>${safe(t.content)}</p></div>`, 'Belum ada tips & SOP.');
- renderList('faqList', data.faqs, f => `<div class="item-box"><details><summary style="font-weight:bold; cursor:pointer; color:var(--primary);">${safe(f.question)}</summary><p style="margin-top:15px; padding-left:15px; border-left:2px solid var(--border);">${safe(f.answer)}</p></details></div>`, 'Belum ada FAQ.');
+ 
+ const sortedFaqs = sortFaqs(data.faqs);
+ renderList('faqList', sortedFaqs, f => `<div class="item-box"><details><summary style="font-weight:bold; cursor:pointer; color:var(--primary);">${safe(f.question)}</summary><p style="margin-top:15px; padding-left:15px; border-left:2px solid var(--border);">${safe(f.answer)}</p></details></div>`, 'Belum ada FAQ.');
+ renderPublicFaq();
  
  const approvedShowcases = data.showcases
      .filter(s => !s.status || s.status === 'approved')
