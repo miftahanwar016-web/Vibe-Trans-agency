@@ -226,7 +226,12 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
      <div id="eventList"></div>
  </section>
  <section class="page" id="tips"> <button class="btn" onclick="openForm('tips')" style="width:auto; margin-bottom:20px;">+ Tambah Tips / SOP</button> <div id="tipsList"></div> </section>
- <section class="page" id="faq"> <button class="btn" onclick="openForm('faq')" style="width:auto; margin-bottom:20px;">+ Tambah FAQ</button> <div id="faqList"></div> </section>
+ <section class="page" id="faq">
+     <h1 style="margin-bottom:8px;">Manajemen FAQ</h1>
+     <p style="color:var(--muted); font-size:13px; margin-bottom:20px;">Tampil di halaman <b>FAQ Beranda Luar</b> dan di dalam <b>Group Resmi</b>. Urutan dari atas ke bawah (yang diisi awal berada di urutan atas).</p>
+     <button class="btn" onclick="openForm('faq')" style="width:auto; margin-bottom:20px;">+ Tambah FAQ</button>
+     <div id="faqList"></div>
+ </section>
  
  <section class="page" id="showcase">
      <h1 style="margin-bottom:8px;">Moderasi Testimoni & Karya Creator</h1>
@@ -426,6 +431,44 @@ function isEventExpired(e) {
     return new Date() > end;
 }
 
+function sortFaqs(arr) {
+    return (arr || []).slice().sort(function(a, b) {
+        var oa = (a.order !== undefined && a.order !== null && a.order !== '') ? Number(a.order) : null;
+        var ob = (b.order !== undefined && b.order !== null && b.order !== '') ? Number(b.order) : null;
+        if (oa !== null && ob !== null && oa !== ob) return oa - ob;
+        if (oa !== null && ob === null) return -1;
+        if (oa === null && ob !== null) return 1;
+        var ca = Number(a.createdAt) || 0;
+        var cb = Number(b.createdAt) || 0;
+        if (ca !== cb) {
+            if (ca === 0) return 1;
+            if (cb === 0) return -1;
+            return ca - cb;
+        }
+        return 0;
+    });
+}
+
+async function moveFaq(index, dir) {
+    var list = sortFaqs(data.faqs);
+    var target = index + dir;
+    if (target < 0 || target >= list.length) return;
+    var temp = list[index];
+    list[index] = list[target];
+    list[target] = temp;
+    try {
+        var batch = db.batch();
+        for (var i = 0; i < list.length; i++) {
+            batch.update(db.collection('faqs').doc(list[i].id), { order: i + 1 });
+        }
+        await batch.commit();
+        showToast('Urutan FAQ diperbarui!', 'success');
+        loadDataFromFirebase();
+    } catch (e) {
+        showToast('Gagal mengubah urutan: ' + e.message, 'error');
+    }
+}
+
 async function approveShowcase(id) {
     try {
         await db.collection('showcases').doc(id).update({ status: 'approved' });
@@ -456,7 +499,13 @@ function renderAll(){
  });
  
  var combinedTips = [].concat(data.tips, data.rules); renderList('tipsList', combinedTips, function(t) { return `<div class="item-box"><div class="item-info"><h3>${safe(t.title)}</h3></div>${act('tips',t.id)}</div>`; });
- renderList('faqList', data.faqs, function(f) { return `<div class="item-box"><div class="item-info"><h3>${safe(f.question)}</h3></div>${act('faq',f.id)}</div>`; });
+ 
+ var sortedFaqs = sortFaqs(data.faqs);
+ renderList('faqList', sortedFaqs, function(f, idx) {
+     var upBtn = idx > 0 ? `<button class="btn btn-small btn-light" onclick="moveFaq(${idx},-1)" title="Geser Naik">⬆️</button>` : '';
+     var downBtn = idx < sortedFaqs.length - 1 ? `<button class="btn btn-small btn-light" onclick="moveFaq(${idx},1)" title="Geser Turun">⬇️</button>` : '';
+     return `<div class="item-box"><div class="item-info"><span class="badge-approved">#${idx + 1}</span><h3>${safe(f.question)}</h3></div><div class="admin-actions">${upBtn}${downBtn}<button class="btn btn-small btn-light" onclick="openForm('faq','${f.id}')">Edit</button><button class="btn btn-danger btn-small" onclick="deleteContent('faq','${f.id}')">Hapus</button></div></div>`;
+ });
  
  var sortedShowcases = data.showcases.slice().sort(function(a, b) {
      var aPend = a.status === 'pending' ? 1 : 0;
@@ -500,13 +549,15 @@ function openForm(type,id){
  announcement:[['title','Judul','text'],['category','Kategori Label','text'],['date','Tanggal (YYYY-MM-DD)','date'],['content','Isi Pengumuman','textarea']],
  video:[['title','Judul','text'],['category','Kategori Label','text'],['url','Link Video (YouTube, TikTok, Drive, mp4)','url'],['desc','Deskripsi Singkat','textarea']],
  event:[['title','Nama Event / Agenda','text'],['startDate','Tgl Mulai (YYYY-MM-DD)','date'],['date','Tgl Berakhir (YYYY-MM-DD)','date'],['time','Waktu (Opsional)','time'],['imgUrl','📸 Link Gambar / Poster Event (Opsional)','url'],['link','🔗 Link Tautan Event (Opsional)','url'],['formLink','📝 Link Formulir Event (Opsional)','url'],['desc','Detail Teks','textarea']],
- tips:[['title','Judul Tips / SOP','text'],['content','Isi Teks','textarea']], faq:[['question','Pertanyaan','text'],['answer','Jawaban','textarea']],
+ tips:[['title','Judul Tips / SOP','text'],['content','Isi Teks','textarea']],
+ faq:[['order','Urutan Tampil (Angka, 1 = Paling Atas)','number'],['question','Pertanyaan','text'],['answer','Jawaban','textarea']],
  showcase:[['name','Nama Creator','text'],['rating','Rating Bintang (1 - 5)','number'],['achievement','Isi Testimoni / Pencapaian','textarea'],['imgUrl','📸 Link Gambar Testimoni (Opsional)','text'],['link','Link Profil CapCut / TikTok (Opsional)','url']] };
  document.getElementById('formTitle').textContent=(id?'Edit ':'Tambah ')+type.toUpperCase();
  document.getElementById('formFields').innerHTML=fields[type].map(function(arr){
      var k=arr[0]; var l=arr[1]; var t=arr[2];
-     var val = item[k] !== undefined ? item[k] : (k === 'rating' ? '5' : '');
-     return `<div class="form-group"><label>${l}</label>${t==='textarea'?`<textarea id="f_${k}">${safe(val)}</textarea>`:`<input id="f_${k}" type="${t}" ${t==='number'?'min="1" max="5"':''} placeholder="${t==='url'?'https://...':''}" value="${safe(val)}">`}</div>`;
+     var defaultOrder = (type === 'faq' && k === 'order') ? String((data.faqs ? data.faqs.length : 0) + 1) : '';
+     var val = item[k] !== undefined ? item[k] : (k === 'rating' ? '5' : defaultOrder);
+     return `<div class="form-group"><label>${l}</label>${t==='textarea'?`<textarea id="f_${k}">${safe(val)}</textarea>`:`<input id="f_${k}" type="${t}" ${t==='number'?'min="1"':''} placeholder="${t==='url'?'https://...':''}" value="${safe(val)}">`}</div>`;
  }).join('');
  document.getElementById('formModal').classList.add('show');
 }
@@ -514,20 +565,27 @@ function closeModal(){ document.getElementById('formModal').classList.remove('sh
 
 async function saveContent(){
  var btn = document.getElementById('saveBtn'); btn.textContent="Menyimpan..."; btn.disabled=true;
- var fields = { key:['code','owner'], mentahan:['title','desc','url'], guide:['title','category','content','videoUrl'], announcement:['title','category','date','content'], video:['title','category','url','desc'], event:['title','startDate','date','time','imgUrl','link','formLink','desc'], tips:['title','content'], faq:['question','answer'], showcase:['name','rating','achievement','imgUrl','link'] }[currentType];
+ var fields = { key:['code','owner'], mentahan:['title','desc','url'], guide:['title','category','content','videoUrl'], announcement:['title','category','date','content'], video:['title','category','url','desc'], event:['title','startDate','date','time','imgUrl','link','formLink','desc'], tips:['title','content'], faq:['order','question','answer'], showcase:['name','rating','achievement','imgUrl','link'] }[currentType];
  var obj={}; var isError = false;
  for(var i = 0; i < fields.length; i++){ 
      var k = fields[i];
      var el = document.getElementById('f_'+k); 
      if (el) { 
          obj[k] = el.value.trim(); 
-         if(!obj[k] && k !== 'startDate' && k !== 'time' && k !== 'videoUrl' && k !== 'owner' && k !== 'imgUrl' && k !== 'link' && k !== 'formLink' && k !== 'rating'){ 
+         if(!obj[k] && k !== 'startDate' && k !== 'time' && k !== 'videoUrl' && k !== 'owner' && k !== 'imgUrl' && k !== 'link' && k !== 'formLink' && k !== 'rating' && k !== 'order'){ 
              showToast('Isi semua kolom wajib!', 'error'); isError = true; break; 
          } 
      } 
  }
  if (isError) { btn.textContent="Simpan Data"; btn.disabled=false; return; }
  
+ if (currentType === 'faq') {
+     obj.order = obj.order ? Number(obj.order) : ((data.faqs ? data.faqs.length : 0) + 1);
+     if (!editId) {
+         obj.createdAt = Date.now();
+     }
+ }
+
  if (currentType === 'showcase') {
      obj.rating = Math.min(5, Math.max(1, Number(obj.rating) || 5));
      if (!editId) {
