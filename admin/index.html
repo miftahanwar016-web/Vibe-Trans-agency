@@ -232,7 +232,7 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
  <section class="page" id="tips"> <button class="btn" onclick="openForm('tips')" style="width:auto; margin-bottom:20px;">+ Tambah Tips / SOP</button> <div id="tipsList"></div> </section>
  <section class="page" id="faq">
      <h1 style="margin-bottom:8px;">Manajemen FAQ</h1>
-     <p style="color:var(--muted); font-size:13px; margin-bottom:20px;">Urutan ini langsung sinkron ke <b>FAQ Beranda Luar</b> dan <b>Group Resmi</b>. Gunakan tombol <b>⬆️ / ⬇️</b> untuk mengatur urutan.</p>
+     <p style="color:var(--muted); font-size:13px; margin-bottom:20px;">Setiap FAQ bisa dipilih tampil di <b>Beranda Luar</b>, <b>Group Resmi</b>, atau <b>Keduanya</b> (kolom "Tampil di" saat Tambah/Edit). Gunakan tombol <b>⬆️ / ⬇️</b> untuk mengatur urutan.</p>
      <button class="btn" onclick="openForm('faq')" style="width:auto; margin-bottom:20px;">+ Tambah FAQ</button>
      <div id="faqList"></div>
  </section>
@@ -525,7 +525,7 @@ function renderAll(){
  renderList('faqList', sortedFaqs, function(f, idx) {
      var upBtn = idx > 0 ? `<button class="btn btn-small btn-light" onclick="moveFaq(${idx},-1)" title="Geser Naik">⬆️</button>` : '';
      var downBtn = idx < sortedFaqs.length - 1 ? `<button class="btn btn-small btn-light" onclick="moveFaq(${idx},1)" title="Geser Turun">⬇️</button>` : '';
-     return `<div class="item-box"><div class="item-info"><span class="badge-approved">#${idx + 1}</span><h3>${safe(f.question)}</h3></div><div class="admin-actions">${upBtn}${downBtn}<button class="btn btn-small btn-light" onclick="openForm('faq','${f.id}')">Edit</button><button class="btn btn-danger btn-small" onclick="deleteContent('faq','${f.id}')">Hapus</button></div></div>`;
+     return `<div class="item-box"><div class="item-info"><span class="badge-approved">#${idx + 1}</span><span class="badge-approved">${f.scope==='luar'?'🌐 Luar':(f.scope==='dalam'?'👥 Dalam':'🌐+👥 Keduanya')}</span><h3>${safe(f.question)}</h3></div><div class="admin-actions">${upBtn}${downBtn}<button class="btn btn-small btn-light" onclick="openForm('faq','${f.id}')">Edit</button><button class="btn btn-danger btn-small" onclick="deleteContent('faq','${f.id}')">Hapus</button></div></div>`;
  });
  
  var sortedShowcases = data.showcases.slice().sort(function(a, b) {
@@ -583,13 +583,14 @@ function openForm(type,id){
  video:[['title','Judul','text'],['category','Kategori Label','text'],['url','Link Video (YouTube, TikTok, Drive, mp4)','url'],['desc','Deskripsi Singkat','textarea']],
  event:[['title','Nama Event / Agenda','text'],['startDate','Tgl Mulai (YYYY-MM-DD)','date'],['date','Tgl Berakhir (YYYY-MM-DD)','date'],['time','Waktu (Opsional)','time'],['imgUrl','📸 Link Gambar / Poster Event (Opsional)','url'],['link','🔗 Link Tautan Event (Opsional)','url'],['formLink','📝 Link Formulir Event (Opsional)','url'],['desc','Detail Teks','textarea']],
  tips:[['title','Judul Tips / SOP','text'],['content','Isi Teks','textarea']],
- faq:[['order','Urutan Tampil (Angka, 1 = Paling Atas)','number'],['question','Pertanyaan','text'],['answer','Jawaban','textarea']],
+ faq:[['order','Urutan Tampil (Angka, 1 = Paling Atas)','number'],['scope','Tampil di','select'],['question','Pertanyaan','text'],['answer','Jawaban','textarea']],
  showcase:[['name','Nama Creator','text'],['rating','Rating Bintang (1 - 5)','number'],['achievement','Isi Testimoni / Pencapaian','textarea'],['imgUrl','📸 Link Gambar Testimoni (Opsional)','text'],['link','Link Profil CapCut / TikTok (Opsional)','url']] };
  document.getElementById('formTitle').textContent=(id?'Edit ':'Tambah ')+type.toUpperCase();
  document.getElementById('formFields').innerHTML=fields[type].map(function(arr){
      var k=arr[0]; var l=arr[1]; var t=arr[2];
-     var val = (type === 'faq' && k === 'order') ? faqPos : (item[k] !== undefined ? item[k] : (k === 'rating' ? '5' : ''));
-     return `<div class="form-group"><label>${l}</label>${t==='textarea'?`<textarea id="f_${k}">${safe(val)}</textarea>`:`<input id="f_${k}" type="${t}" ${t==='number'?'min="1"':''} placeholder="${t==='url'?'https://...':''}" value="${safe(val)}">`}</div>`;
+     var val = (type === 'faq' && k === 'order') ? faqPos : (item[k] !== undefined ? item[k] : (k === 'scope' ? 'keduanya' : (k === 'rating' ? '5' : '')));
+     var inputHtml = t==='textarea' ? `<textarea id="f_${k}">${safe(val)}</textarea>` : (t==='select' ? `<select id="f_${k}"><option value="luar"${val==='luar'?' selected':''}>Beranda Luar saja</option><option value="dalam"${val==='dalam'?' selected':''}>Group Resmi saja</option><option value="keduanya"${val==='keduanya'?' selected':''}>Keduanya (Luar + Dalam)</option></select>` : `<input id="f_${k}" type="${t}" ${t==='number'?'min="1"':''} placeholder="${t==='url'?'https://...':''}" value="${safe(val)}">`);
+     return `<div class="form-group"><label>${l}</label>${inputHtml}</div>`;
  }).join('');
  document.getElementById('formModal').classList.add('show');
 }
@@ -597,7 +598,7 @@ function closeModal(){ document.getElementById('formModal').classList.remove('sh
 
 async function saveContent(){
  var btn = document.getElementById('saveBtn'); btn.textContent="Menyimpan..."; btn.disabled=true;
- var fields = { key:['code','owner'], mentahan:['title','desc','url'], guide:['title','category','content','videoUrl'], announcement:['title','category','date','content'], video:['title','category','url','desc'], event:['title','startDate','date','time','imgUrl','link','formLink','desc'], tips:['title','content'], faq:['order','question','answer'], showcase:['name','rating','achievement','imgUrl','link'] }[currentType];
+ var fields = { key:['code','owner'], mentahan:['title','desc','url'], guide:['title','category','content','videoUrl'], announcement:['title','category','date','content'], video:['title','category','url','desc'], event:['title','startDate','date','time','imgUrl','link','formLink','desc'], tips:['title','content'], faq:['order','question','answer','scope'], showcase:['name','rating','achievement','imgUrl','link'] }[currentType];
  var obj={}; var isError = false;
  for(var i = 0; i < fields.length; i++){ 
      var k = fields[i];
