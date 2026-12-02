@@ -10,6 +10,7 @@
 <title>Admin Panel - Vibe Trans</title>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
 <style>
 :root{--primary:#7652e8;--bg:#f7f7fb;--card:#ffffff;--text:#202033;--muted:#85859a;--border:#ececf3;--warn:#f59e0b;--success:#16a36a;}
 body.dark-mode {--bg:#12121c; --card:#1e1e2d; --text:#ffffff; --muted:#a0a0b2; --border:#2a2a3c;}
@@ -82,7 +83,7 @@ body.dark-mode .topbar { background: rgba(30, 30, 45, 0.85); }
 <div class="login-screen" id="loginScreen">
     <div class="login-box">
         <h2 style="margin-bottom:10px; color:#202033;">Login Admin</h2>
-        <input type="password" id="adminPassword" style="width:100%;padding:15px;border:2px solid #ececf3;border-radius:10px;text-align:center;margin-bottom:20px; color:#202033;" placeholder="Password: admin123" onkeypress="if(event.key === 'Enter') verifyLogin()">
+        <input type="password" id="adminPassword" style="width:100%;padding:15px;border:2px solid #ececf3;border-radius:10px;text-align:center;margin-bottom:20px; color:#202033;" placeholder="Password Admin" onkeypress="if(event.key === 'Enter') verifyLogin()">
         <button type="button" class="btn" id="loginBtn" onclick="verifyLogin()">Masuk</button>
         <a href="../index.html" style="display:block; margin-top:20px; font-size:13px; color:#85859a; text-decoration:none;">← Kembali ke Web Member</a>
     </div>
@@ -296,31 +297,16 @@ function applyAdminLogo(rawUrl) {
 function verifyLogin() {
     try {
         var input = document.getElementById('adminPassword');
-        var pass = input.value.trim().toLowerCase();
-        
-        if (pass === 'admin123') {
-            sessionStorage.setItem('isAdmin', 'true');
-            document.getElementById('loginScreen').style.display = 'none';
-            var app = document.getElementById('adminApp');
-            app.style.display = 'flex';
-            app.classList.add('show');
-            showToast('Login Berhasil!', 'success');
-            loadDataFromFirebase();
-        } else {
+        var pass = input.value.trim();
+        firebase.auth().signInWithEmailAndPassword('admin@vibetranss.com', pass).catch(function(err) {
             showToast('Password Salah!', 'error');
             input.value = '';
-        }
+        });
     } catch(e) { alert('Terjadi kesalahan pada sistem perangkat Anda.'); }
 }
 
-function logoutAdmin(){ sessionStorage.removeItem('isAdmin'); window.location.href = '../index.html'; }
+function logoutAdmin(){ try { firebase.auth().signOut(); } catch(e) {} sessionStorage.removeItem('isAdmin'); window.location.href = '../index.html'; }
 
-if (sessionStorage.getItem('isAdmin') === 'true') {
-    document.getElementById('loginScreen').style.display = 'none';
-    var app = document.getElementById('adminApp');
-    app.style.display = 'flex';
-    app.classList.add('show');
-}
 
 function setGreeting() {
     var hour = new Date().getHours(); var greet = 'Selamat Malam 🌙';
@@ -361,13 +347,22 @@ var firebaseConfig = { apiKey: "AIzaSyDvbwPdubl4DjFxjcjI3NmMLCH6ZhqTi8s", authDo
 
 if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
 var db = firebase.firestore();
+firebase.auth().onAuthStateChanged(function(user) {
+    if (user) {
+        document.getElementById('loginScreen').style.display = 'none';
+        var app = document.getElementById('adminApp');
+        app.style.display = 'flex';
+        app.classList.add('show');
+        loadDataFromFirebase();
+    }
+});
 
 var data = { announcements:[], videos:[], events:[], tips:[], faqs:[], showcases:[], agendas:[], rules:[], guides:[], keys:[], mentahans:[] };
 var currentType = ''; var editId = null; var globalEditCol = '';
 var globalSettings = {};
 var collectionMap = { announcement:'announcements', video:'videos', event:'agendas', tips:'rules', faq:'faqs', showcase:'showcases', guide:'guides', key:'keys', mentahan:'mentahans' };
 
-if (sessionStorage.getItem('isAdmin') === 'true') { loadDataFromFirebase(); }
+
 
 async function normalizeFaqOrders() {
     if (!data.faqs || data.faqs.length === 0) return;
