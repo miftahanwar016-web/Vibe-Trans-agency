@@ -607,18 +607,24 @@ function sortFaqs(arr) {
     });
 }
 
+// PEMISAH FAQ LUAR vs DALAM (2 Des 2026): tiap FAQ punya field scope:
+// 'luar' = Beranda Luar saja, 'dalam' = Group Resmi saja, 'keduanya' = tampil di keduanya.
+// FAQ lama tanpa field scope dianggap 'keduanya' supaya tidak ada yang hilang.
+function faqScope(f) { var s = (f && f.scope) || 'keduanya'; return (s === 'luar' || s === 'dalam') ? s : 'keduanya'; }
+function faqVisible(f, where) { var s = faqScope(f); return s === 'keduanya' || s === where; }
+
 function renderPublicFaq() {
     const el = document.getElementById('publicFaqList');
     if (!el) return;
     const kw = (document.getElementById('faqSearchInput')?.value || '').trim().toLowerCase();
-    const sorted = sortFaqs(data.faqs).filter(f => !kw || (f.question || '').toLowerCase().includes(kw) || (f.answer || '').toLowerCase().includes(kw));
+    const sorted = sortFaqs(data.faqs).filter(f => faqVisible(f, 'luar')).filter(f => !kw || (f.question || '').toLowerCase().includes(kw) || (f.answer || '').toLowerCase().includes(kw));
     el.innerHTML = sorted.length
         ? sorted.map(f => `<div class="item-box"><details><summary style="font-weight:bold; cursor:pointer; color:var(--primary);">${safe(f.question)}</summary><p style="margin-top:15px; padding-left:15px; border-left:2px solid var(--border);">${safe(f.answer)}</p></details></div>`).join('')
         : `<div class="empty">${kw ? 'Pertanyaan tidak ditemukan.' : 'Belum ada FAQ.'}</div>`;
 }
 
 function renderFaqSections() {
-    const sortedFaqs = sortFaqs(data.faqs);
+    const sortedFaqs = sortFaqs(data.faqs).filter(f => faqVisible(f, 'dalam'));
     const groupFaqEl = document.getElementById('faqList');
     if (groupFaqEl) {
         groupFaqEl.innerHTML = sortedFaqs.length
