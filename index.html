@@ -99,7 +99,7 @@ body.dark-mode .showcase-ava { background: #2a2a3c; color: #a78bfa; }
 
 /* STYLE GAMBAR PANDUAN & EVENT */
 .panduan-img-box { width: 100%; border-radius: 12px; overflow: hidden; margin-top: 15px; margin-bottom: 25px; border: 1px solid var(--border); background: var(--bg); display: none; }
-.panduan-img-box img { width: 100%; height: auto; display: block; }
+.panduan-img-box img { width: 100%; height: auto; display: block; max-height: 520px; object-fit: contain; background: var(--bg); }
 .event-img-box { width: 100%; border-radius: 10px; overflow: hidden; margin: 12px 0; border: 1px solid var(--border); background: var(--bg); }
 .event-img-box img { width: 100%; height: auto; display: block; }
 .event-btn-group { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
@@ -241,7 +241,7 @@ body.dark-mode .wa-btn-item:hover { background:rgba(37,211,102,0.1); }
           </button>
           
           <div class="panduan-img-box" id="regGuideImgBox1" style="margin-top:0; margin-bottom:0;">
-              <img id="regGuideImg1" src="" alt="Panduan Daftar">
+              <img id="regGuideImg1" src="" alt="Panduan Daftar" loading="lazy">
           </div>
       </div>
   </div>
@@ -263,7 +263,7 @@ body.dark-mode .wa-btn-item:hover { background:rgba(37,211,102,0.1); }
   <h2 style="margin: 0 0 15px; font-size:17px; color:var(--primary);">📝 Arahan Teks Pendaftaran</h2>
   
   <div class="panduan-img-box" id="regGuideImgBox2">
-      <img id="regGuideImg2" src="" alt="Panduan Daftar">
+      <img id="regGuideImg2" src="" alt="Panduan Daftar" loading="lazy">
   </div>
 
   <div style="margin-top:12px; padding:13px 15px; background:linear-gradient(135deg, rgba(245,158,11,0.14), rgba(245,158,11,0.05)); border:1px solid rgba(245,158,11,0.45); border-radius:12px; font-size:13px; line-height:1.6; color:var(--text);">⚠️ <b>Pastikan data pendaftaran sudah benar. Jangan lupa screenshot bukti pengiriman dan kirimkan kepada admin.</b></div>
@@ -513,16 +513,8 @@ let data = { announcements:[], videos:[], events:[], tips:[], faqs:[], showcases
 let testiImageData = '';
 
 async function loadDataFromFirebase() {
-    const collections = ['announcements', 'videos', 'events', 'tips', 'faqs', 'showcases', 'agendas', 'rules', 'guides', 'keys', 'mentahans'];
-    for (let c of collections) { data[c] = []; try { const snap = await db.collection(c).get(); snap.forEach(doc => { data[c].push(Object.assign({ id: doc.id }, doc.data())); }); } catch (e) {} }
-    
-    // SINKRONISASI REAL-TIME FAQ AGAR URUTAN LANGSUNG SESUAI ADMIN PANEL
-    db.collection('faqs').onSnapshot((snap) => {
-        data.faqs = [];
-        snap.forEach(doc => { data.faqs.push(Object.assign({ id: doc.id }, doc.data())); });
-        renderFaqSections();
-    });
-
+    // PERBAIKAN 3 Des 2026: pengaturan global didengar DULUAN supaya arahan
+    // pendaftaran + gambar panduan tampil tanpa menunggu semua koleksi.
     db.collection('settings').doc('global').onSnapshot((doc) => {
         if (doc.exists) {
             globalSettings = doc.data();
@@ -551,6 +543,18 @@ async function loadDataFromFirebase() {
             else { logoImg.style.display = 'none'; logoText.style.display = 'block'; logoBox.style.background = 'linear-gradient(135deg,#7652e8,#ad8bff)'; }
         }
     });
+
+    const collections = ['announcements', 'videos', 'events', 'tips', 'faqs', 'showcases', 'agendas', 'rules', 'guides', 'keys', 'mentahans'];
+    await Promise.all(collections.map(async (c) => { data[c] = []; try { const snap = await db.collection(c).get(); snap.forEach(doc => { data[c].push(Object.assign({ id: doc.id }, doc.data())); }); } catch (e) {} }));
+    
+    // SINKRONISASI REAL-TIME FAQ AGAR URUTAN LANGSUNG SESUAI ADMIN PANEL
+    db.collection('faqs').onSnapshot((snap) => {
+        data.faqs = [];
+        snap.forEach(doc => { data.faqs.push(Object.assign({ id: doc.id }, doc.data())); });
+        renderFaqSections();
+    });
+
+
     renderAll();
 }
 
@@ -580,6 +584,7 @@ function go(id){
 }
 
 function dateFormat(date){ if(!date)return '-'; const d=new Date(date+'T00:00:00'); return isNaN(d)?date:d.toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'});}
+function ytThumb(url){ try{ var m=String(url||'').match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{6,})/); return m?'https://i.ytimg.com/vi/'+m[1]+'/hqdefault.jpg':''; }catch(e){ return ''; } }
 function safe(text){ return String(text??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function formatUrl(url){ if(!url) return ''; let u = url.trim(); return u.startsWith('http') ? u : 'https://' + u; }
 
@@ -692,7 +697,7 @@ function renderAll(){
  
  renderList('mentahanList', data.mentahans, m => `<div class="item-box" style="display:flex; flex-direction:column; justify-content:space-between; text-align:center; border-color:#dbeafe; background:linear-gradient(to bottom, var(--card), rgba(59,130,246,0.05));"><div style="font-size:35px; margin-bottom:15px; filter:drop-shadow(0 4px 6px rgba(59,130,246,0.3));">📦</div><h3 style="color:var(--text);">${safe(m.title)}</h3><p style="font-size:12px; color:var(--muted); margin-bottom:20px;">${safe(m.desc)}</p><a href="${safe(formatUrl(m.url))}" target="_blank" class="btn" style="width:100%; display:block; text-decoration:none; background:linear-gradient(135deg, #3b82f6, #2563eb); border-radius:30px; box-shadow:0 5px 15px rgba(59,130,246,0.3);">⬇ Download</a></div>`, 'Belum ada file mentahan.');
  renderList('guideList', data.guides, g => `<div class="item-box"><span class="tag">${safe(g.category)}</span><h3 style="margin-top:12px">${safe(g.title)}</h3><div style="font-size:13px; color:var(--muted); line-height:1.7; white-space:pre-wrap; margin-top:10px;">${safe(g.content)}</div>${g.videoUrl ? `<button class="btn btn-small" style="margin-top:15px; background:var(--border); color:var(--primary); border:1px solid var(--border);" onclick="playVideoByUrl('${safe(g.videoUrl)}', '${safe(g.title).replace(/'/g, "\\'")}')">▶ Tonton Arahan</button>` : ''}</div>`, 'Belum ada panduan.');
- renderList('videoList', data.videos, v => `<div class="video-card"><div class="video-thumb" onclick="playVideoByUrl('${v.url}', '${safe(v.title).replace(/'/g, "\\'")}', '${safe(v.desc).replace(/'/g, "\\'")}')">▶</div><div class="video-body"><span class="tag">${safe(v.category)}</span><h3>${safe(v.title)}</h3><p>${safe(v.desc)}</p><div class="video-meta"><button class="btn btn-small" onclick="playVideoByUrl('${v.url}', '${safe(v.title).replace(/'/g, "\\'")}', '${safe(v.desc).replace(/'/g, "\\'")}')">Tonton</button></div></div></div>`, 'Belum ada tutorial.');
+ renderList('videoList', data.videos, v => `<div class="video-card"><div class="video-thumb" onclick="playVideoByUrl('${v.url}', '${safe(v.title).replace(/'/g, "\\'")}', '${safe(v.desc).replace(/'/g, "\\'")}')">${ytThumb(v.url)?`<img src="${ytThumb(v.url)}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;" onerror="this.remove()">`:''}<span style="position:relative;z-index:1;text-shadow:0 2px 8px rgba(0,0,0,.6);">▶</span></div><div class="video-body"><span class="tag">${safe(v.category)}</span><h3>${safe(v.title)}</h3><p>${safe(v.desc)}</p><div class="video-meta"><button class="btn btn-small" onclick="playVideoByUrl('${v.url}', '${safe(v.title).replace(/'/g, "\\'")}', '${safe(v.desc).replace(/'/g, "\\'")}')">Tonton</button></div></div></div>`, 'Belum ada tutorial.');
  renderList('annList', data.announcements.slice().reverse(), a => `<div class="item-box" style="padding:15px;"><div class="card-top"><span class="tag">${safe(a.category)}</span><span class="date">${dateFormat(a.date)}</span></div><h3>${safe(a.title)}</h3><p>${safe(a.content)}</p></div>`, 'Belum ada pengumuman.');
  
  const combinedEvents = [...data.events, ...data.agendas]
